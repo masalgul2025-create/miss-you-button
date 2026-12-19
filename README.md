@@ -1,32 +1,39 @@
-# Miss You Button ♡
+# Miss You Button ♡ (persistent database version)
 
-A two-person iPhone-friendly web app. Each person installs it on their Home Screen, connects using the same private shared code, and taps the button to send the other person a push notification.
+A two-person iPhone-friendly web app. Each person adds the deployed HTTPS site to their Home Screen, connects using the same private shared code, and taps the button to send the other person a push notification.
 
-## Important iPhone requirement
-Web push on iPhone/iPad requires iOS/iPadOS 16.4 or later, the site added to the Home Screen, and notification permission granted from the installed web app. The site must be served over HTTPS.
+## Services
+- Render: runs the Node.js web app.
+- Neon: stores phone notification subscriptions in a persistent hosted Postgres database.
+- Web Push: sends the notifications.
 
-## 1. Create VAPID keys
-On a computer with Node.js installed:
+Free hosting/database plans can have usage limits, sleep, or pause. Check each provider's current terms before relying on it.
+
+## 1. Create a Neon database
+Create a project at https://neon.com/ and copy its Postgres connection string from the Connect dialog. Keep the connection string private; it contains a database password.
+
+## 2. Generate VAPID keys
+On a computer with Node.js installed, run:
 ```bash
 npm install
 npx web-push generate-vapid-keys
 ```
-Keep the private key secret. You'll get a public and private key.
+Keep the private key secret. You will receive a public key and private key.
 
-## 2. Run locally (for development)
-Set environment variables:
-```bash
-export VAPID_PUBLIC_KEY="YOUR_PUBLIC_KEY"
-export VAPID_PRIVATE_KEY="YOUR_PRIVATE_KEY"
-export VAPID_SUBJECT="mailto:you@example.com"
-npm start
-```
-Localhost is fine for desktop testing, but iPhones need a publicly hosted HTTPS address.
+## 3. Deploy on Render
+Create a Web Service from this GitHub repository:
+- Runtime: Node
+- Build command: `npm install`
+- Start command: `npm start`
+- Instance: Free is okay for a small test; it can spin down when idle, so the first request after idle may take around a minute.
 
-## 3. Deploy
-Deploy this folder to a Node.js host that supports HTTPS and persistent disk storage (for example, Render with a persistent disk). Set the three VAPID environment variables in the host dashboard. Set `DB_PATH` to a path on the persistent disk, such as `/var/data/data.sqlite`, and mount the disk at `/var/data`.
+Add these environment variables in Render:
+- `DATABASE_URL`: the Neon connection string
+- `VAPID_PUBLIC_KEY`: generated public key
+- `VAPID_PRIVATE_KEY`: generated private key
+- `VAPID_SUBJECT`: `mailto:your-email@example.com`
 
-Do not use an ephemeral filesystem for the SQLite database: subscriptions would be lost on restart/redeploy.
+Do not put any of these secrets in GitHub files or share them in chat. Render's environment variable settings are where they belong.
 
 ## 4. Pair the iPhones
 1. Open the deployed HTTPS URL in Safari on each iPhone.
@@ -36,9 +43,8 @@ Do not use an ephemeral filesystem for the SQLite database: subscriptions would 
 5. Tap Connect this iPhone and allow notifications.
 6. Once both phones are connected, either person can press the big button.
 
-## Notes
-- The notification body is currently `COME ENTERTAIN ME BITCH`.
-- The server sends to every registered device in the same pair except the device that pressed the button.
-- A basic per-user send limit is included.
-- This starter project stores the shared code with device records in SQLite. Treat it like a private invite code; do not publish it.
-- This is a starter project, not a managed hosted service. You will need to configure hosting and VAPID keys before push notifications can work.
+## iPhone requirements
+Web push on iPhone/iPad requires iOS/iPadOS 16.4 or later, the site added to the Home Screen, and notification permission granted from the installed web app. The site must use HTTPS.
+
+## Privacy
+Keep the shared pairing code, Neon connection string, and VAPID private key secret. Do not commit secrets to GitHub. This starter project is intended for a private two-person test.
