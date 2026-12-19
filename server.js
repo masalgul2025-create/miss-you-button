@@ -42,15 +42,6 @@ async function initializeDatabase() {
 }
 const ready = initializeDatabase();
 
-const sendTimes = new Map();
-function rateLimited(userId) {
-  const now = Date.now();
-  const recent = (sendTimes.get(userId) || []).filter(t => now - t < 60000);
-  if (recent.length >= 10) return true;
-  recent.push(now);
-  sendTimes.set(userId, recent);
-  return false;
-}
 function validText(value, max) {
   return typeof value === "string" && value.trim().length > 0 && value.trim().length <= max;
 }
@@ -91,17 +82,31 @@ app.post("/api/register", async (req, res) => {
   }
 });
 
+app.post("/api/logout", async (req, res) => {
+  try {
+    await ready;
+    const { pairCode, userId, endpoint } = req.body || {};
+    if (!validText(pairCode, 100) || !validText(userId, 100) || !validText(endpoint, 4000)) {
+      return res.status(400).json({ error: "Missing logout information." });
+    }
+    await pool.query(
+      "DELETE FROM devices WHERE pair_code = $1 AND user_id = $2 AND subscription->>'endpoint' = $3",
+      [pairCode.trim(), userId, endpoint]
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("Logout failed:", err.message);
+    res.status(500).json({ error: "Couldn't fully log out. Please try again." });
+  }
+});
+
 app.post("/api/send", async (req, res) => {
   try {
     await ready;
-    const { pairCode, userId } = req.body || {};
+    const { pairCode, userId, message } = req.body || {};
     if (!validText(pairCode, 100) || !validText(userId, 100)) {
       return res.status(400).json({ error: "Missing setup information." });
     }
-    if (rateLimited(userId)) {
-      return res.status(429).json({ error: "Tiny cooldown: try again in a minute." });
-    }
-
     const own = await pool.query(
       "SELECT id FROM devices WHERE pair_code = $1 AND user_id = $2 LIMIT 1",
       [pairCode.trim(), userId]
@@ -118,9 +123,12 @@ app.post("/api/send", async (req, res) => {
       return res.status(404).json({ error: "Your friend hasn't connected their phone yet." });
     }
 
+    const notificationMessage = typeof message === "string" && message.trim()
+      ? message.trim().slice(0, 180)
+      : "COME ENTERTAIN ME BITCH";
     const payload = JSON.stringify({
       title: "Your favourite menace ♡",
-      body: "COME ENTERTAIN ME BITCH",
+      body: notificationMessage,
       url: "/"
     });
 

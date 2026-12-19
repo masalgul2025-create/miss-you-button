@@ -50,3 +50,16 @@ input:focus { border-color: var(--pink); box-shadow: 0 0 0 3px #d66b9120; }
 }
 .footer { color: #b38a9a; font-size: 10px; letter-spacing: 1px; margin: 22px 0 0; }
 button:focus-visible { outline: 3px solid #79405a; outline-offset: 4px; }
+
+.logout-button { margin-top: 10px; background: #fff0f4; color: #a04e6c; border: 1px solid var(--line); }
+[hidden] { display: none !important; }
+
+textarea {
+  display: block; width: 100%; margin-top: 7px; padding: 13px 14px;
+  border: 1px solid var(--line); border-radius: 13px; background: #fffafb;
+  color: var(--ink); font: inherit; font-size: 14px; line-height: 1.45;
+  outline: none; resize: vertical; min-height: 82px;
+}
+textarea:focus { border-color: var(--pink); box-shadow: 0 0 0 3px #d66b9120; }
+.message-label { margin-top: 22px; }
+.message-hint { margin: 7px 0 18px; }

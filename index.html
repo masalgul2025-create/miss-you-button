@@ -19,6 +19,11 @@
     <h1>miss you<span>♡</span></h1>
     <p class="subtitle">For when texting is simply too much effort.</p>
 
+    <label class="message-label" for="notificationMessage">Your notification message</label>
+    <textarea id="notificationMessage" maxlength="180" rows="3"
+      placeholder="Type what you want their notification to say…"></textarea>
+    <p class="hint message-hint">This is the message that will appear on their phone (up to 180 characters).</p>
+
     <button id="sendButton" class="send-button" disabled>
       <span class="button-heart">♥</span>
       COME ENTERTAIN<br>ME BITCH
@@ -38,6 +43,7 @@
       </label>
       <p class="hint">Both of you must use the exact same code. Keep it private and use a long, hard-to-guess phrase.</p>
       <button id="connectButton" class="connect-button">Connect this iPhone</button>
+      <button id="logoutButton" class="connect-button logout-button" type="button" hidden>Log Out</button>
     </section>
 
     <p class="footer">two phones · one shared brain cell</p>

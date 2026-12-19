@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 const sendButton = $("sendButton");
 const connectButton = $("connectButton");
 const statusEl = $("status");
+const logoutButton = $("logoutButton");
 
 const saved = {
   userId: localStorage.getItem("missyou_user_id") || crypto.randomUUID(),
@@ -11,6 +12,10 @@ const saved = {
 localStorage.setItem("missyou_user_id", saved.userId);
 $("pairCode").value = saved.pairCode;
 $("displayName").value = saved.displayName;
+$("notificationMessage").value = localStorage.getItem("missyou_message") || "";
+$("notificationMessage").addEventListener("input", () => {
+  localStorage.setItem("missyou_message", $("notificationMessage").value);
+});
 
 function status(message) { statusEl.textContent = message; }
 
@@ -75,6 +80,7 @@ async function connect() {
     saved.displayName = displayName;
     sendButton.disabled = false;
     status("You're connected! Now go bully your friend affectionately ♡");
+    logoutButton.hidden = false;
   } catch (error) {
     status(error.message || "Something went wrong. Try again.");
   } finally {
@@ -90,26 +96,90 @@ function urlBase64ToUint8Array(base64String) {
 }
 
 async function sendPing() {
-  sendButton.disabled = true;
   status("Launching the friendship emergency…");
   try {
     const response = await fetch("/api/send", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pairCode: saved.pairCode, userId: saved.userId })
+      body: JSON.stringify({
+        pairCode: saved.pairCode,
+        userId: saved.userId,
+        message: $("notificationMessage").value.trim()
+      })
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Couldn't send it.");
     status("MESSAGE SENT. Your friend has been summoned. 😌");
   } catch (error) {
     status(error.message || "Couldn't send the notification.");
-  } finally {
-    sendButton.disabled = false;
   }
+}
+
+async function restoreSession() {
+  if (!saved.pairCode || !saved.displayName) return;
+  logoutButton.hidden = false;
+  if (Notification.permission !== "granted") {
+    status("Your details are saved. Tap Connect this iPhone to enable notifications.");
+    return;
+  }
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+  try {
+    const registration = await navigator.serviceWorker.register("/sw.js");
+    await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      status("Your details are saved. Tap Connect this iPhone to restore notifications.");
+      return;
+    }
+    const response = await fetch("/api/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        pairCode: saved.pairCode, userId: saved.userId,
+        displayName: saved.displayName, subscription
+      })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Couldn't restore connection.");
+    sendButton.disabled = false;
+    status("Welcome back! You're still connected ♡");
+  } catch (error) {
+    status(error.message || "Couldn't restore your connection. Tap Connect this iPhone.");
+  }
+}
+
+async function logout() {
+  logoutButton.disabled = true;
+  try {
+    const registration = await navigator.serviceWorker.getRegistration();
+    const subscription = registration ? await registration.pushManager.getSubscription() : null;
+    if (subscription && saved.pairCode) {
+      await fetch("/api/logout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pairCode: saved.pairCode, userId: saved.userId, endpoint: subscription.endpoint })
+      });
+      await subscription.unsubscribe();
+    }
+  } catch (error) {
+    console.error("Logout cleanup failed:", error);
+  }
+  localStorage.removeItem("missyou_user_id");
+  localStorage.removeItem("missyou_pair_code");
+  localStorage.removeItem("missyou_name");
+  saved.userId = crypto.randomUUID();
+  saved.pairCode = "";
+  saved.displayName = "";
+  localStorage.setItem("missyou_user_id", saved.userId);
+  $("pairCode").value = "";
+  $("displayName").value = "";
+  sendButton.disabled = true;
+  logoutButton.hidden = true;
+  logoutButton.disabled = false;
+  status("Logged out. Your saved details have been cleared.");
 }
 
 connectButton.addEventListener("click", connect);
 sendButton.addEventListener("click", sendPing);
-if (saved.pairCode && saved.displayName) {
-  status("Saved details found. Tap Connect this iPhone to refresh notifications.");
-}
+logoutButton.addEventListener("click", logout);
+restoreSession();
